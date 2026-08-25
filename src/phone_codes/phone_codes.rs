@@ -286,6 +286,19 @@ mod test {
     }
 
     #[test]
+    fn test_niu() {
+        let result = super::PHONE_CODES.find_by_phone_number("+683 4002").unwrap();
+
+        assert!(result
+            .country_code
+            .unwrap_as_country_code()
+            .equals_to(CountryCode::NIU),);
+        assert_eq!(result.phone_code, "+683");
+
+        println!("Result: {}", result.as_str());
+    }
+
+    #[test]
     fn test_ua() {
         let result = super::PHONE_CODES
             .find_by_phone_number("+38 (048) 716-42-89 (176)")
