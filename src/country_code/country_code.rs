@@ -257,16 +257,29 @@ pub enum CountryCode {
 }
 
 impl CountryCode {
+    /// Parses an ISO 3166-1 alpha-2 or alpha-3 code. The lookup is case
+    /// insensitive: `"ru"`, `"Ru"` and `"RU"` all resolve to the same country.
     pub fn parse(src: &str) -> Result<Self, ErrorParsingCountryCode> {
-        if src.len() == 3 {
-            if let Some(country_code) = COUNTRIES_ISO_3_CODES.get(src) {
-                return Ok(*country_code);
-            }
-        }
+        let src_len = src.len();
 
-        if src.len() == 2 {
-            if let Some(country_code) = COUNTRIES_ISO_2_CODES.get(src) {
-                return Ok(*country_code);
+        if src_len == 2 || src_len == 3 {
+            //Both maps are keyed by upper case ascii, so a lower or mixed case
+            //input is upper cased into a stack buffer before the lookup
+            let mut buffer = [0u8; 3];
+            let key = &mut buffer[..src_len];
+            key.copy_from_slice(src.as_bytes());
+            key.make_ascii_uppercase();
+
+            if let Ok(key) = std::str::from_utf8(key) {
+                let map = if src_len == 3 {
+                    &*COUNTRIES_ISO_3_CODES
+                } else {
+                    &*COUNTRIES_ISO_2_CODES
+                };
+
+                if let Some(country_code) = map.get(key) {
+                    return Ok(*country_code);
+                }
             }
         }
 
@@ -879,6 +892,40 @@ mod test {
         assert!(left == right)
     }
 
+    /// `parse` upper cases the input before the lookup, so every case spelling
+    /// of a code must resolve to the same country.
+    #[test]
+    fn parse_is_case_insensitive() {
+        for country_code in COUNTRIES_ISO_3_CODES.values() {
+            for code in [country_code.as_iso2_str(), country_code.as_iso3_str()] {
+                let lower = code.to_lowercase();
+
+                assert_eq!(CountryCode::parse(&lower).unwrap(), *country_code);
+
+                //mixed case: first letter upper, the rest lower
+                let mut mixed = code[..1].to_string();
+                mixed.push_str(&lower[1..]);
+
+                assert_eq!(CountryCode::parse(&mixed).unwrap(), *country_code);
+            }
+        }
+    }
+
+    /// The upper casing writes into a fixed size buffer picked by the byte
+    /// length of the input, so non ascii and wrong length inputs must stay
+    /// errors rather than panic.
+    #[test]
+    fn parse_rejects_garbage_without_panicking() {
+        //"é" is 2 bytes and "€" is 3, so both reach the buffer and the lookup
+        for src in ["", "R", "RUSS", "é", "€", "рф", "🇷🇺", "R1", "ZZ", "ZZZ"] {
+            assert!(
+                CountryCode::parse(src).is_err(),
+                "{:?} must not parse into a country",
+                src
+            );
+        }
+    }
+
     #[test]
     pub fn test_amounts() {
         assert_eq!(
@@ -1029,3 +1076,4 @@ mod test {
         }
     }
 }
+
