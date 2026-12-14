@@ -42,6 +42,14 @@ impl DeviceType {
         }
     }
     pub fn from_user_agent(user_agent: &UserAgentString) -> Self {
+        // Our app names its device type itself
+        if let Some(device_type) = user_agent
+            .get_app_field("devicetype")
+            .and_then(Self::from_str)
+        {
+            return device_type;
+        }
+
         let src = user_agent.as_str();
 
         // Tablet detection has to run first: an iPad carries "Mobile/<build>" and every

@@ -26,6 +26,17 @@ impl PlatformBrand {
         }
     }
     pub fn from_user_agent(user_agent: &UserAgentString) -> Option<Self> {
+        // Our app names its system itself
+        if user_agent.is_app() {
+            match user_agent.get_app_field("os") {
+                Some("ios" | "ipados" | "macos") => return Some(PlatformBrand::Apple),
+                Some("android") => return Some(PlatformBrand::Android),
+                Some("windows") => return Some(PlatformBrand::Windows),
+                Some("linux") => return Some(PlatformBrand::Linux),
+                _ => {}
+            }
+        }
+
         let src = user_agent.as_str();
 
         if src.contains("android") {

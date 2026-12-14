@@ -36,6 +36,20 @@ impl UserAgentString {
     pub fn get_device_type(&self) -> DeviceType {
         DeviceType::from_user_agent(self)
     }
+
+    /// An app of ours, not a browser. Only our apps write `DeviceType`
+    pub fn is_app(&self) -> bool {
+        self.get_app_field("devicetype").is_some()
+    }
+
+    /// What our app says under this key. The string is in lower case, so is the key
+    fn get_app_field(&self, key: &str) -> Option<&str> {
+        self.as_str()
+            .split(['(', ')', ';'])
+            .filter_map(|pair| pair.split_once('='))
+            .find(|(name, _)| name.trim() == key)
+            .map(|(_, value)| value.trim())
+    }
 }
 
 #[cfg(test)]
@@ -149,5 +163,55 @@ mod tests {
             user_agent.get_platform_brand(),
             Some(PlatformBrand::Windows)
         );
+    }
+
+    #[test]
+    fn test_app_iphone_web_view() {
+        let user_agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MyApp/1 (Device=iPhone; DeviceType=Mobile; Os=iOS; App=com.example.app)";
+        let user_agent = UserAgentString::new(user_agent);
+
+        assert!(user_agent.is_app());
+        assert_eq!(user_agent.get_device_type(), DeviceType::Mobile);
+        assert_eq!(user_agent.get_browser(), None);
+        assert_eq!(user_agent.get_platform_brand(), Some(PlatformBrand::Apple));
+    }
+
+    #[test]
+    fn test_app_android_web_view() {
+        let user_agent = "Mozilla/5.0 (Linux; Android 16; SM-S921B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 MyApp/1 (Device=samsung SM-S921B; DeviceType=Mobile; Os=Android; App=com.example.app)";
+        let user_agent = UserAgentString::new(user_agent);
+
+        assert!(user_agent.is_app());
+        assert_eq!(user_agent.get_device_type(), DeviceType::Mobile);
+        assert_eq!(user_agent.get_browser(), None);
+        assert_eq!(
+            user_agent.get_platform_brand(),
+            Some(PlatformBrand::Android)
+        );
+    }
+
+    #[test]
+    fn test_app_ipad_web_view() {
+        // The web view of an iPad introduces itself as a Mac
+        let user_agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) MyApp/1 (Device=iPad; DeviceType=Tablet; Os=iPadOS; App=com.example.app)";
+        let user_agent = UserAgentString::new(user_agent);
+
+        assert!(user_agent.is_app());
+        assert_eq!(user_agent.get_device_type(), DeviceType::Tablet);
+        assert_eq!(user_agent.get_browser(), None);
+        assert_eq!(user_agent.get_platform_brand(), Some(PlatformBrand::Apple));
+    }
+
+    #[test]
+    fn test_app_mac() {
+        // "mobile" in the name of the app must not make a phone of it
+        let user_agent =
+            "MyApp/1 (Device=Mac; DeviceType=Desktop; Os=macOS; App=com.example.mobileapp)";
+        let user_agent = UserAgentString::new(user_agent);
+
+        assert!(user_agent.is_app());
+        assert_eq!(user_agent.get_device_type(), DeviceType::Desktop);
+        assert_eq!(user_agent.get_browser(), None);
+        assert_eq!(user_agent.get_platform_brand(), Some(PlatformBrand::Apple));
     }
 }

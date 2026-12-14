@@ -38,6 +38,11 @@ impl Browser {
     }
 
     pub fn from_user_agent(user_agent: &UserAgentString) -> Option<Self> {
+        // A web view of our app carries the tokens of a browser, but it is not one
+        if user_agent.is_app() {
+            return None;
+        }
+
         let src = user_agent.as_str();
 
         // On iOS every browser renders through WebKit and appends "Safari/..." to its
